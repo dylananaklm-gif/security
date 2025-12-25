@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<title>Security Planning Website</title>
+<style>
+body { font-family: Arial; background:#0f172a; color:#e5e7eb; padding:20px; }
+.card { background:#020617; padding:16px; margin-bottom:16px; border-radius:12px; }
+button { padding:8px 14px; border:none; border-radius:8px; cursor:pointer; background:#38bdf8; color:#020617; font-weight:bold; margin-right:5px; }
+input, textarea { padding:8px; border-radius:8px; border:none; margin:4px 0; width:100%; }
+ul { list-style:none; padding:0; }
+li { margin:6px 0; }
+.description { background:#111827; padding:8px; border-radius:8px; margin-left:16px; margin-bottom:8px; }
+</style>
+</head>
+<body>
+<h1>🔐 Security Planning & Checklist</h1>
+
+<div id="login" class="card">
+  <input id="codeInput" placeholder="Voer je code in"/>
+  <button onclick="login()">Login</button>
+  <p id="loginMsg" style="color:red"></p>
+</div>
+
+<div id="ownerPanel" class="card" style="display:none;">
+  <h2>👑 Owner Panel</h2>
+  <input id="newName" placeholder="Naam gebruiker"/>
+  <input id="newCode" placeholder="Toegangscode"/>
+  <button onclick="addUser()">Gebruiker toevoegen</button>
+  <button onclick="viewUserChecklist()">Bekijk planning van gebruiker</button>
+  <button onclick="goBack()">Terug</button>
+  <h3>Gebruikers:</h3>
+  <ul id="userList"></ul>
+</div>
+
+<div id="userPanel" class="card" style="display:none;">
+  <h2 id="userTitle"></h2>
+  <button onclick="goBack()">Terug</button>
+  <h3>Checklist:</h3>
+  <div id="checklist"></div>
+  <h3>Instructies & Acties:</h3>
+  <div id="planningList"></div>
+  <h3>Eigen rooster:</h3>
+  <textarea id="userSchedule" placeholder="Vul hier je eigen rooster in..."></textarea>
+  <button onclick="saveSchedule()">Opslaan</button>
+  <h3>Uitleg van porto kanalen:</h3>
+  <div class="description">
+    <p><strong>Kanaal 1:</strong> Algemeen contact voor alle teamleden.</p>
+    <p><strong>Kanaal 2:</strong> Alleen noodsituaties, gebruik alleen bij directe gevaren.</p>
+    <p><strong>Kanaal 3:</strong> Communicatie met externe partijen of coördinatie.</p>
+  </div>
+</div>
+
+<p>📤 Deel deze website door dit bestand te uploaden naar een webserver of te hosten via GitHub Pages of een vergelijkbare dienst. Iedereen die toegang heeft tot de URL kan inloggen met hun code.</p>
+
+<script>
+const ownerCode = 'owner999';
+let users = JSON.parse(localStorage.getItem('users')) || {};
+
+const checklistItems = ["ID/legitimatie","Telefoon","Powerbank","Portofoon","Reservebatterij","Evacuatieroute","EHBO-kit","Reflectievest"];
+
+const situations = [
+  { title: "Brand", instructions: "Volg de brandprocedure, gebruik brandblusser indien mogelijk, meld het bij de meldkamer" },
+  { title: "Medische nood", instructions: "Bel EHBO, volg medische noodprocedure, verleen eerste hulp" },
+  { title: "Evacuatie", instructions: "Ga naar verzamelpunt, volg evacuatieroute, controleer alle teamleden" },
+  { title: "Fouleren", instructions: "Controleer alle uitrusting, noteer afwijkingen, rapporteer aan teamleider" },
+  { title: "Algemene acties", instructions: "Volg instructies, blijf in contact via porto kanalen, rapporteer incidenten" }
+];
+
+function saveUsers(){
+  localStorage.setItem('users', JSON.stringify(users));
+}
+
+function login(){
+  const code = document.getElementById('codeInput').value;
+  if(code === ownerCode){
+    showPanel('ownerPanel');
+    renderUsers();
+  } else if(users[code]){
+    showUserPanel(code);
+  } else {
+    document.getElementById('loginMsg').innerText = '❌ Ongeldige code';
+  }
+}
+
+function addUser(){
+  const name = document.getElementById('newName').value;
+  const code = document.getElementById('newCode').value;
+  if(!name || !code){ alert('Vul naam en code in!'); return; }
+  users[code] = { name, checklist: {}, planning: {}, schedule: '' };
+  saveUsers();
+  renderUsers();
+  alert('Gebruiker toegevoegd!');
+}
+
+function renderUsers(){
+  const ul = document.getElementById('userList');
+  ul.innerHTML='';
+  for(const [code,u] of Object.entries(users)){
+    const li = document.createElement('li');
+    li.textContent = `${u.name} – code: ${code}`;
+    ul.appendChild(li);
+  }
+}
+
+function renderChecklist(userCode){
+  const div = document.getElementById('checklist');
+  div.innerHTML='';
+  checklistItems.forEach(item => {
+    const sectionDiv = document.createElement('div');
+    sectionDiv.className = 'description';
+    const cb = document.createElement('input');
+    cb.type='checkbox';
+    cb.checked = users[userCode].checklist[item] || false;
+    cb.onchange = () => { users[userCode].checklist[item] = cb.checked; saveUsers(); };
+    sectionDiv.appendChild(cb);
+    sectionDiv.appendChild(document.createTextNode(' '+item));
+    div.appendChild(sectionDiv);
+  });
+}
+
+function renderPlanning(userCode){
+  const div = document.getElementById('planningList');
+  div.innerHTML='';
+  situations.forEach(s => {
+    const sectionDiv = document.createElement('div');
+    sectionDiv.className = 'description';
+    sectionDiv.innerHTML = `<strong>${s.title}:</strong> ${s.instructions}`;
+    div.appendChild(sectionDiv);
+  });
+  document.getElementById('userSchedule').value = users[userCode].schedule || '';
+}
+
+function saveSchedule(){
+  const userCode = Object.keys(users).find(code => document.getElementById('userTitle').innerText.includes(users[code].name));
+  if(userCode){
+    users[userCode].schedule = document.getElementById('userSchedule').value;
+    saveUsers();
+    alert('Rooster opgeslagen!');
+  }
+}
+
+function goBack(){
+  document.getElementById('login').style.display='block';
+  document.getElementById('ownerPanel').style.display='none';
+  document.getElementById('userPanel').style.display='none';
+  document.getElementById('loginMsg').innerText='';
+}
+
+function showPanel(panelId){
+  document.getElementById('login').style.display='none';
+  document.getElementById('ownerPanel').style.display='none';
+  document.getElementById('userPanel').style.display='none';
+  document.getElementById(panelId).style.display='block';
+}
+
+function showUserPanel(userCode){
+  document.getElementById('userTitle').innerText = '👤 ' + users[userCode].name;
+  renderChecklist(userCode);
+  renderPlanning(userCode);
+  showPanel('userPanel');
+}
+
+function viewUserChecklist(){
+  const code = prompt('Voer de code van de gebruiker in om planning te bekijken:');
+  if(users[code]) showUserPanel(code);
+  else alert('Gebruiker niet gevonden!');
+}
+</script>
+</body>
+</html>
